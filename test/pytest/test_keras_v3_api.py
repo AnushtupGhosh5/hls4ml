@@ -808,3 +808,32 @@ def test_dot_rejects_batch_axis(test_case_id):
     model = keras.Model([inp1, inp2], out)
     with pytest.raises(NotImplementedError, match='batch axis'):
         _convert_parse_only(model, test_case_id)
+
+
+@pytest.mark.parametrize('axis', [[-1, 1], [2, 1]])
+def test_layernorm_rejects_multiple_axes(tmp_path, axis):
+    model = keras.Sequential([keras.Input(shape=(3, 4)), keras.layers.LayerNormalization(axis=axis)])
+
+    with pytest.raises(NotImplementedError, match='only the last axis'):
+        hls4ml.converters.convert_from_keras_model(
+            model, output_dir=str(tmp_path), backend='Vivado', allow_da_fallback=False
+        )
+
+
+@pytest.mark.parametrize('axis', [-1, 2])
+def test_layernorm_accepts_last_axis(tmp_path, axis):
+    model = keras.Sequential([keras.Input(shape=(3, 4)), keras.layers.LayerNormalization(axis=axis)])
+    hls_model = hls4ml.converters.convert_from_keras_model(
+        model, output_dir=str(tmp_path), backend='Vivado', allow_da_fallback=False
+    )
+
+    assert list(hls_model.get_layers())[-1].get_attr('axis') == 2
+
+
+def test_layernorm_rejects_non_last_axis(tmp_path):
+    model = keras.Sequential([keras.Input(shape=(3, 4)), keras.layers.LayerNormalization(axis=1)])
+
+    with pytest.raises(Exception, match='only axis 2 is supported'):
+        hls4ml.converters.convert_from_keras_model(
+            model, output_dir=str(tmp_path), backend='Vivado', allow_da_fallback=False
+        )

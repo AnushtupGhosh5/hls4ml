@@ -191,7 +191,11 @@ def parse_layernorm_layer(keras_layer, input_names, input_shapes, data_reader):
         )
     layer['seq_len'] = input_shapes[0][-2]
 
-    axis = keras_layer['config']['axis'][0]
+    axes = keras_layer['config']['axis']
+    if len(axes) != 1:
+        raise NotImplementedError(f'Layer {layer["name"]}: LayerNormalization supports only the last axis, got {axes}.')
+
+    axis = axes[0]
     if axis < 0:
         # Keras 3 serializes the default axis as -1; Keras 2 normalizes it to the positive form
         axis += len(input_shapes[0])
